@@ -21,7 +21,6 @@ export const MobileMenu = () => {
     { label: "Home", icon: FaHome, path: "/Home" },
     { label: "History", icon: FaHistory, path: "/history" },
     { label: "Scan", icon: FaQrcode, path: "/Scanner" },
-    { label: "Logs", icon: FaHistory, path: "/logs" },
     { label: "Profile", icon: FaUserCircle, path: "/profile" },
   ];
   const activeGlassStyle = {

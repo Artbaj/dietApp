@@ -12,6 +12,7 @@ import {
   InputGroup,
   InputRightElement,
   IconButton,
+  Link,
   Circle,
 } from "@chakra-ui/react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
@@ -33,15 +34,17 @@ const LoginPage = () => {
     }
   }, [router]);
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    localStorage.setItem("isLoggedIn", "true");
-    setTimeout(() => {
-      router.push("/Home");
-    }, 1200);
+  const animatedBg = {
+    background: `
+      radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 100%), 
+      radial-gradient(ellipse at 70% 60%, #c3e060 0%, rgba(195, 224, 96, 0) 90%), 
+      radial-gradient(ellipse at 30% 30%, #c3e060 0%, rgba(195, 224, 96, 0) 60%), 
+      radial-gradient(ellipse at bottom left, #00a3cb 0%, rgba(0, 163, 203, 0) 70%), 
+      linear-gradient(135deg, rgba(18, 46, 119, 0) 0%, rgba(18, 46, 119, 0) 75%, #122e77 100%), 
+      linear-gradient(to right, #625793 0%, #d55d64 35%, #e49129 65%, #c0671c 100%)
+    `,
+    backgroundBlendMode: "lighten,saturation,screen,color,color-dodge,multiply",
   };
-
   // --- Glassmorphic Design System ---
   const GlassCardStyle = {
     bg: "rgba(255, 255, 255, 0.07)", // Slightly more opaque for NNG readability
@@ -56,7 +59,7 @@ const LoginPage = () => {
 
   const GlassInputStyle = {
     bg: "rgba(255, 255, 255, 0.05)",
-    border: "1px solid rgba(255, 255, 255, 0.1)",
+    border: "1px solid rgba(255, 255, 255, 0.45)",
     color: "white",
     height: "52px",
     _placeholder: { color: "whiteAlpha.400" },
@@ -74,32 +77,10 @@ const LoginPage = () => {
     <Center
       h="100vh"
       w="100vw"
-      bg="#0f0c29"
       overflow="hidden"
       position="relative"
+      {...animatedBg}
     >
-      {/* Background Decorative Elements (The "Texture") */}
-      <MotionCircle
-        size="400px"
-        bg="linear-gradient(135deg, #667eea 0%, #764ba2 100%)"
-        position="absolute"
-        top="-10%"
-        right="-5%"
-        filter="blur(80px)"
-        animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.5, 0.3] }}
-        transition={{ duration: 10, repeat: Infinity }}
-      />
-      <MotionCircle
-        size="350px"
-        bg="linear-gradient(135deg, #FF0080 0%, #7928CA 100%)"
-        position="absolute"
-        bottom="5%"
-        left="-5%"
-        filter="blur(70px)"
-        animate={{ scale: [1.2, 1, 1.2], opacity: [0.2, 0.4, 0.2] }}
-        transition={{ duration: 8, repeat: Infinity }}
-      />
-
       <MotionBox
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -132,57 +113,62 @@ const LoginPage = () => {
             </Text>
           </VStack>
 
-          <Box p={{ base: 8, md: 10 }} {...GlassCardStyle}>
-            <form onSubmit={handleLogin}>
-              <VStack spacing={5}>
-                <FormControl>
-                  <FormLabel
-                    color="whiteAlpha.600"
-                    fontSize="10px"
-                    fontWeight="800"
-                    letterSpacing="1px"
-                    ml={1}
-                  >
-                    ACCOUNT ID
-                  </FormLabel>
+          <Box
+            p={{ base: 8, md: 10 }}
+            {...GlassCardStyle}
+            backdropFilter={"brightness(80%)"}
+          >
+            <VStack spacing={5}>
+              <FormControl>
+                <FormLabel
+                  color="whiteAlpha.800"
+                  fontSize="10px"
+                  fontWeight="800"
+                  letterSpacing="1px"
+                  ml={1}
+                >
+                  ACCOUNT ID
+                </FormLabel>
+                <Input
+                  type="email"
+                  placeholder="jane@doe.com"
+                  {...GlassInputStyle}
+                />
+              </FormControl>
+
+              <FormControl>
+                <FormLabel
+                  color="whiteAlpha.690"
+                  fontSize="10px"
+                  fontWeight="800"
+                  letterSpacing="1px"
+                  ml={1}
+                >
+                  SECRET KEY
+                </FormLabel>
+                <InputGroup>
                   <Input
-                    type="email"
-                    placeholder="jane@doe.com"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
                     {...GlassInputStyle}
                   />
-                </FormControl>
-
-                <FormControl>
-                  <FormLabel
-                    color="whiteAlpha.600"
-                    fontSize="10px"
-                    fontWeight="800"
-                    letterSpacing="1px"
-                    ml={1}
-                  >
-                    SECRET KEY
-                  </FormLabel>
-                  <InputGroup>
-                    <Input
-                      type={showPassword ? "text" : "password"}
-                      placeholder="••••••••"
-                      {...GlassInputStyle}
+                  <InputRightElement h="52px">
+                    <IconButton
+                      variant="unstyled"
+                      display="flex"
+                      color="whiteAlpha.400"
+                      _hover={{ color: "white" }}
+                      aria-label="Toggle password"
+                      icon={showPassword ? <FaEyeSlash /> : <FaEye />}
+                      onClick={() => setShowPassword(!showPassword)}
                     />
-                    <InputRightElement h="52px">
-                      <IconButton
-                        variant="unstyled"
-                        display="flex"
-                        color="whiteAlpha.400"
-                        _hover={{ color: "white" }}
-                        aria-label="Toggle password"
-                        icon={showPassword ? <FaEyeSlash /> : <FaEye />}
-                        onClick={() => setShowPassword(!showPassword)}
-                      />
-                    </InputRightElement>
-                  </InputGroup>
-                </FormControl>
-
+                  </InputRightElement>
+                </InputGroup>
+              </FormControl>
+              <VStack width="100%">
                 <Button
+                  as={Link}
+                  href="/Home"
                   type="submit"
                   bg="white"
                   color="gray.900"
@@ -200,26 +186,31 @@ const LoginPage = () => {
                 >
                   AUTHENTICATE
                 </Button>
-              </VStack>
-            </form>
-          </Box>
 
-          <Text
-            textAlign="center"
-            fontSize="xs"
-            color="whiteAlpha.400"
-            fontWeight="600"
-          >
-            SECURE ACCESS ONLY.{" "}
-            <Text
-              as="span"
-              color="white"
-              cursor="pointer"
-              _hover={{ textDecoration: "underline" }}
-            >
-              REQUEST ACCESS
-            </Text>
-          </Text>
+                <Button
+                  as={Link}
+                  href="/register"
+                  type="submit"
+                  bg="transparent"
+                  color="white"
+                  w="full"
+                  h="54px"
+                  fontSize="sm"
+                  fontWeight="800"
+                  borderRadius="14px"
+                  border="1px solid rgba(255, 255, 255, 0.45)"
+                  isLoading={isLoading}
+                  _hover={{
+                    transform: "translateY(-2px)",
+                    boxShadow: "0 15px 30px rgba(255,255,255,0.1)",
+                  }}
+                  _active={{ transform: "scale(0.98)" }}
+                >
+                  SIGN IN
+                </Button>
+              </VStack>
+            </VStack>
+          </Box>
         </VStack>
       </MotionBox>
     </Center>

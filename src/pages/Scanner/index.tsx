@@ -5,13 +5,20 @@ import {
   HStack,
   Text,
   Heading,
+  Icon,
   IconButton,
   Container,
   Center,
   useToast,
-  Spinner,
+  AlertDialog,
+  AlertDialogBody,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogContent,
+  AlertDialogOverlay,
+  Button,
 } from "@chakra-ui/react";
-import { FaChevronLeft, FaTimes, FaBolt } from "react-icons/fa";
+import { FaChevronLeft, FaBolt, FaBarcode } from "react-icons/fa";
 import { useRouter } from "next/router";
 import { Html5QrcodeScanner, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { motion } from "framer-motion";
@@ -21,7 +28,45 @@ const MotionBox = motion.create(Box);
 const ScannerPage = () => {
   const router = useRouter();
   const toast = useToast();
-  const [isScanning, setIsScanning] = useState(false);
+
+  // --- ALERT STATE ---
+  const [scannedResult, setScannedResult] = useState<string | null>(null);
+  const cancelRef = React.useRef(null);
+
+  useEffect(() => {
+    const scanner = new Html5QrcodeScanner(
+      "reader",
+      {
+        fps: 10,
+        qrbox: { width: 280, height: 160 },
+        aspectRatio: 1.0,
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.CODE_128,
+        ],
+      },
+      false,
+    );
+
+    function onScanSuccess(decodedText: string) {
+      // Pause/Stop the scanner on success to show the result
+      setScannedResult(decodedText);
+    }
+
+    scanner.render(onScanSuccess, () => {});
+
+    return () => {
+      scanner
+        .clear()
+        .catch((err) => console.error("Scanner clear failed", err));
+    };
+  }, []);
+
+  const closeAlert = () => {
+    setScannedResult(null);
+    // Refresh page or re-render scanner logic could go here if you want to scan again
+  };
 
   // Shared Animated Background
   const animatedBg = {
@@ -34,49 +79,8 @@ const ScannerPage = () => {
     backgroundBlendMode: "lighten,saturation,screen,color-dodge,multiply",
   };
 
-  useEffect(() => {
-    // 1. Setup the Scanner
-    const scanner = new Html5QrcodeScanner(
-      "reader",
-      {
-        fps: 10,
-        qrbox: { width: 250, height: 150 }, // Barcode shaped box
-        aspectRatio: 1.0,
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.UPC_A,
-        ],
-      },
-      /* verbose= */ false,
-    );
-
-    function onScanSuccess(decodedText: string) {
-      // 2. Handle the found barcode
-      scanner.clear();
-      setIsScanning(false);
-      toast({
-        title: "Product Found",
-        description: `Barcode: ${decodedText}`,
-        status: "success",
-        duration: 3000,
-      });
-      // You can redirect here: router.push(`/product/${decodedText}`)
-    }
-
-    scanner.render(onScanSuccess, (error) => {
-      // Keep silent to avoid console spam
-    });
-
-    return () => {
-      scanner
-        .clear()
-        .catch((err) => console.error("Failed to clear scanner", err));
-    };
-  }, []);
-
   return (
     <Box minH="100vh" position="relative" overflow="hidden" bg="#0f0c29">
-      {/* Background Orbs */}
       <MotionBox
         position="fixed"
         inset="-10%"
@@ -113,9 +117,8 @@ const ScannerPage = () => {
             rounded="full"
           />
         </HStack>
-
+        Home
         <VStack spacing={6}>
-          {/* SCANNER CONTAINER */}
           <Box
             w="full"
             maxW="400px"
@@ -123,33 +126,13 @@ const ScannerPage = () => {
             position="relative"
             borderRadius="32px"
             overflow="hidden"
-            bg="black"
+            border="1px solid rgba(255,255,255,0.2)"
           >
-            {/* The Library injects video here */}
             <div id="reader" style={{ width: "100%", height: "100%" }}></div>
 
-            {/* Custom UI Overlay over the camera */}
-            <Center
-              position="absolute"
-              inset={0}
-              pointerEvents="none"
-              flexDir="column"
-            >
-              {/* Target Frame Brackets */}
-
-              <Text
-                mt={6}
-                color="whiteAlpha.700"
-                fontSize="xs"
-                fontWeight="900"
-                letterSpacing="2px"
-              >
-                ALIGN BARCODE WITHIN FRAME
-              </Text>
-            </Center>
+            {/* Custom UI Scan Frame */}
           </Box>
 
-          {/* BOTTOM INSTRUCTION CARD */}
           <Box
             w="full"
             p={6}
@@ -162,17 +145,73 @@ const ScannerPage = () => {
               <HStack color="#00E5FF">
                 <FaBolt />
                 <Text fontWeight="900" fontSize="xs" letterSpacing="1px">
-                  PRO TIP
+                  SCANNING ACTIVE
                 </Text>
               </HStack>
               <Text color="whiteAlpha.800" fontSize="sm" fontWeight="600">
-                Hold the phone steady and ensure there is enough light for the
-                scanner to detect the barcode.
+                Point the camera at a barcode to automatically detect
+                nutritional information.
               </Text>
             </VStack>
           </Box>
         </VStack>
       </Container>
+
+      {/* --- PREMIUM ALERT DIALOG --- */}
+      <AlertDialog
+        isOpen={!!scannedResult}
+        leastDestructiveRef={cancelRef}
+        onClose={closeAlert}
+        isCentered
+      >
+        <AlertDialogOverlay backdropFilter="blur(10px)">
+          <AlertDialogContent
+            bg="rgba(15, 12, 41, 0.95)"
+            border="1px solid rgba(255, 255, 255, 0.2)"
+            borderRadius="32px"
+            color="white"
+            m={4}
+          >
+            <AlertDialogHeader
+              fontSize="lg"
+              fontWeight="900"
+              textAlign="center"
+            >
+              <Icon as={FaBarcode} color="#c3e060" mr={2} />
+              Kod Odczytany!
+            </AlertDialogHeader>
+
+            <AlertDialogBody textAlign="center">
+              <Text fontSize="sm" color="whiteAlpha.600" mb={2}>
+                NUMER KODU:
+              </Text>
+              <Text
+                fontSize="2xl"
+                fontWeight="900"
+                color="#00E5FF"
+                letterSpacing="2px"
+              >
+                {scannedResult}
+              </Text>
+            </AlertDialogBody>
+
+            <AlertDialogFooter justifyContent="center" pb={8}>
+              <Button
+                ref={cancelRef}
+                onClick={closeAlert}
+                bg="#c3e060"
+                color="#0f0c29"
+                rounded="full"
+                px={10}
+                fontWeight="900"
+                _hover={{ bg: "#d4ed7d" }}
+              >
+                GOTOWE
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialogOverlay>
+      </AlertDialog>
     </Box>
   );
 };

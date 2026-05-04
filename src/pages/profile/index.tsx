@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Box,
   VStack,
@@ -27,12 +27,25 @@ import { MobileMenu } from "@/components/common/Navigation/MobileMenu";
 import Link from "next/link";
 import { motion } from "framer-motion";
 
-const MotionBox = motion(Box);
+const MotionBox = motion.create(Box);
 
 const ProfilePage = () => {
   const router = useRouter();
 
-  // Unified Glass Style (Updated for deeper blur)
+  // --- LOCAL STORAGE LOGIC ---
+  const [userName, setUserName] = useState("Maciek");
+
+  useEffect(() => {
+    const savedData = localStorage.getItem("userProfile");
+    if (savedData) {
+      const parsedData = JSON.parse(savedData);
+      if (parsedData.name) {
+        setUserName(parsedData.name);
+      }
+    }
+  }, []);
+
+  // Unified Glass Style
   const glassVariant = {
     bg: "rgba(255, 255, 255, 0.08)",
     backdropFilter: "blur(20px) saturate(180%)",
@@ -54,9 +67,13 @@ const ProfilePage = () => {
     backgroundBlendMode: "lighten,saturation,screen,color,color-dodge,multiply",
   };
 
+  const handleLogout = () => {
+    localStorage.removeItem("isLoggedIn");
+    router.push("/");
+  };
+
   return (
     <Box minH="100vh" position="relative" overflow="hidden" bg="#0f0c29">
-      {/* --- SHARED ANIMATED BACKGROUND --- */}
       <MotionBox
         position="fixed"
         top="-10%"
@@ -72,11 +89,7 @@ const ProfilePage = () => {
           y: [-20, 30, -20],
           rotate: [0, 5, 0],
         }}
-        transition={{
-          duration: 20,
-          repeat: Infinity,
-          ease: "linear",
-        }}
+        transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
       />
 
       <Container
@@ -91,17 +104,17 @@ const ProfilePage = () => {
           <Box position="relative">
             <Avatar
               size="2xl"
-              name="Maciek"
-              src="" // Add your image URL here
+              name={userName} // Dynamic Name
+              src=""
               border="4px solid"
               borderColor="whiteAlpha.300"
-              boxShadow="0 0 30px rgba(195, 224, 96, 0.3)" // Lime glow
+              boxShadow="0 0 30px rgba(195, 224, 96, 0.3)"
             />
             <Box
               position="absolute"
               bottom="2"
               right="2"
-              bg="#c3e060" // Signature Lime
+              bg="#c3e060"
               borderRadius="full"
               p={2}
               border="2px solid #0f0c29"
@@ -118,7 +131,7 @@ const ProfilePage = () => {
               fontWeight="900"
               letterSpacing="-1px"
             >
-              Maciek
+              {userName} {/* Dynamic Name */}
             </Heading>
             <Text
               color="whiteAlpha.600"
@@ -150,7 +163,6 @@ const ProfilePage = () => {
           </Link>
         </VStack>
 
-        {/* Settings Groups */}
         <VStack spacing={6} align="stretch">
           <Box>
             <Text
@@ -230,7 +242,7 @@ const ProfilePage = () => {
                 cursor="pointer"
                 transition="all 0.2s"
                 _hover={{ bg: "whiteAlpha.100" }}
-                onClick={() => router.push("/")}
+                onClick={handleLogout}
               >
                 <Icon as={FaSignOutAlt} color="whiteAlpha.400" w={5} h={5} />
                 <Text fontWeight="800" color="whiteAlpha.600" fontSize="sm">
@@ -249,7 +261,6 @@ const ProfilePage = () => {
   );
 };
 
-// Reusable Setting Row Component
 const SettingItem = ({
   icon,
   label,

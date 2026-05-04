@@ -34,6 +34,13 @@ const NutritionCircle = ({ stats, goals }: Props) => {
   const [carbsVal, setCarbsVal] = useState(0);
   const [fatVal, setFatVal] = useState(0);
 
+  // Constants for Colors
+  const COLORS = {
+    protein: "#00E5FF",
+    carbs: "#FF9100",
+    fat: "#F50057",
+  };
+
   const proteinProgress = (stats.protein / goals.proteinGoal) * 100;
   const carbProgress = (stats.carbs / goals.carbGoal) * 100;
   const fatProgress = (stats.fat / goals.fatGoal) * 100;
@@ -62,67 +69,44 @@ const NutritionCircle = ({ stats, goals }: Props) => {
   return (
     <VStack spacing={8} py={4} w="full">
       <Box position="relative" w="240px" h="240px">
-        {/* SVG GRADIENT DEFINITIONS */}
-        <svg style={{ height: 0, width: 0, position: "absolute" }}>
-          <defs>
-            <linearGradient id="proteinGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#00E5FF" />
-              <stop offset="100%" stopColor="#122e77" />
-            </linearGradient>
-            <linearGradient id="carbGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#FF9100" />
-              <stop offset="100%" stopColor="#d55d64" />
-            </linearGradient>
-            <linearGradient id="fatGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#F50057" />
-              <stop offset="100%" stopColor="#625793" />
-            </linearGradient>
-          </defs>
-        </svg>
-
         <Center position="absolute" inset={0}>
-          {/* PROTEIN (OUTER) */}
+          {/* PROTEIN (OUTER) - Solid Cyan */}
           <CircularProgress
             value={proteinVal}
             size="240px"
             thickness="8px"
-            trackColor="rgba(255,255,255,0.05)"
+            trackColor="rgba(255,255,255,0.08)"
+            color={COLORS.protein}
             position="absolute"
             capIsRound
-            sx={{
-              "& .chakra-progress__indicator": { stroke: "url(#proteinGrad)" },
-            }}
           />
 
-          {/* CARBS (MIDDLE) */}
+          {/* CARBS (MIDDLE) - Solid Orange */}
           <CircularProgress
             value={carbsVal}
             size="200px"
             thickness="10px"
-            trackColor="rgba(255,255,255,0.05)"
+            trackColor="rgba(255,255,255,0.08)"
+            color={COLORS.carbs}
             position="absolute"
             capIsRound
-            sx={{
-              "& .chakra-progress__indicator": { stroke: "url(#carbGrad)" },
-            }}
           />
 
-          {/* FAT (INNER) */}
+          {/* FAT (INNER) - Solid Pink/Red */}
           <CircularProgress
             value={fatVal}
             size="160px"
             thickness="14px"
-            trackColor="rgba(255,255,255,0.05)"
+            trackColor="rgba(255,255,255,0.08)"
+            color={COLORS.fat}
             position="absolute"
             capIsRound
-            sx={{
-              "& .chakra-progress__indicator": { stroke: "url(#fatGrad)" },
-            }}
           />
 
+          {/* Center Text */}
           <VStack spacing={0} zIndex={2}>
             <Text fontSize="4xl" fontWeight="900" color="white" lineHeight="1">
-              {caloriesLeft > 0 ? caloriesLeft : 0}
+              {caloriesLeft > 0 ? Math.floor(caloriesLeft) : 0}
             </Text>
             <Text
               fontSize="xs"
@@ -138,9 +122,13 @@ const NutritionCircle = ({ stats, goals }: Props) => {
       </Box>
 
       <HStack spacing={8} w="full" justify="center">
-        <MacroItem label="Protein" value={stats.protein} color="#00E5FF" />
-        <MacroItem label="Carbs" value={stats.carbs} color="#FF9100" />
-        <MacroItem label="Fat" value={stats.fat} color="#F50057" />
+        <MacroItem
+          label="Protein"
+          value={stats.protein}
+          color={COLORS.protein}
+        />
+        <MacroItem label="Carbs" value={stats.carbs} color={COLORS.carbs} />
+        <MacroItem label="Fat" value={stats.fat} color={COLORS.fat} />
       </HStack>
     </VStack>
   );

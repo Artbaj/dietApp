@@ -39,7 +39,7 @@ function MyApp({ Component, pageProps }: AppProps) {
 
     if (!isLoggedIn && !publicPaths.includes(path)) {
       // If not logged in and trying to access a subpage, go to login
-      router.push("/");
+      //router.push("/");
     } else if (isLoggedIn && publicPaths.includes(path)) {
       // If already logged in and hitting the login page, skip to home
       //router.push("/Home");

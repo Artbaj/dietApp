@@ -1,10 +1,9 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Box,
   VStack,
   HStack,
   Text,
-  Heading,
   Icon,
   SimpleGrid,
   Stat,
@@ -16,6 +15,7 @@ import { FaFire, FaBolt, FaTint, FaAppleAlt } from "react-icons/fa";
 import NutritionCircle from "@/components/NutritionCircle";
 import { MobileMenu } from "@/components/common/Navigation/MobileMenu";
 import { motion } from "framer-motion";
+import { parse } from "path";
 
 const MotionBox = motion(Box);
 
@@ -36,14 +36,14 @@ const Main = () => {
     month: "long",
     day: "numeric",
   }).format(today);
-  const person = {
+  const [person, setPerson] = useState({
     name: "Franek",
     bmi: 22.5,
     calorieGoal: 2200,
     proteinGoal: 150,
     carbGoal: 250,
     fatGoal: 70,
-  };
+  });
   const todaysStats = {
     calories: 1450,
     protein: 110,
@@ -62,7 +62,28 @@ const Main = () => {
     `,
     backgroundBlendMode: "lighten,saturation,screen,color,color-dodge,multiply",
   };
+  useEffect(() => {
+    const savedProfile = localStorage.getItem("userProfile");
 
+    if (savedProfile) {
+      try {
+        const parsedData = JSON.parse(savedProfile);
+        console.log(parsedData);
+        // Update state with parsed data
+        // We use Number() to ensure math works in the NutritionCircle
+        setPerson({
+          name: parsedData.name || "Franek",
+          bmi: 22.5, // You could calculate this from height/weight if stored
+          calorieGoal: Number(parsedData.calorieGoal),
+          proteinGoal: Number(parsedData.proteinGoal),
+          carbGoal: Number(parsedData.carbGoal),
+          fatGoal: Number(parsedData.fatGoal),
+        });
+      } catch (error) {
+        console.error("Error parsing profile data:", error);
+      }
+    }
+  }, []);
   return (
     <Box minH="100vh" position="relative" overflow="hidden" bg="#0f0c29">
       {/* Background Orbs */}
@@ -95,30 +116,6 @@ const Main = () => {
         position="relative"
         zIndex={1}
       >
-        <VStack align="start" spacing={1} mb={10}>
-          <Text
-            fontSize="xs"
-            color="whiteAlpha.500"
-            fontWeight="800"
-            letterSpacing="3px"
-            textTransform="uppercase"
-          >
-            {displayDate}
-          </Text>
-          <Heading
-            size="xl"
-            color="white"
-            fontWeight="300"
-            letterSpacing="-1px"
-          >
-            Hello,{" "}
-            <Text as="span" fontWeight="800">
-              {person.name}
-            </Text>{" "}
-            👋
-          </Heading>
-        </VStack>
-
         <MotionBox
           {...glassVariant} // SPREAD THE STYLE OBJECT
           p={3}
