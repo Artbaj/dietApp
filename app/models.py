@@ -25,6 +25,7 @@ class Product(Base):
     energy_kcal = Column(Integer)
     sugars_g = Column(Numeric(5, 2))
     proteins_g = Column(Numeric(5, 2))
+    fat_g = Column(Numeric(5, 2))
 
     records = relationship("Record", back_populates="product")
 

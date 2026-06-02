@@ -3,11 +3,38 @@ from sqlalchemy.orm import Session
 from app import models, schemas
 from app.database import engine, get_db
 from app.gateway import get_product_from_off
-from datetime import datetime
+from datetime import datetime, date, timezone
+from typing import List
+from passlib.context import CryptContext
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
+
+
+def get_today_products(user_id: int, db: Session):
+    now_utc = datetime.now(timezone.utc)
+    today_start = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
+    today_end = now_utc.replace(hour=23, minute=59, second=59, microsecond=999999)
+
+    db_records = db.query(models.Record).filter(
+        models.Record.user_id == user_id,
+        models.Record.created_at >= today_start,
+        models.Record.created_at <= today_end
+    ).all()
+
+    if not db_records:
+        return []
+
+    products = []
+    for db_record in db_records:
+        product = db.query(models.Product).filter(models.Product.id == db_record.product_id).first()
+        if product:
+            products.append(product)
+
+    return products
 
 # add product info
 @app.post("/products/", response_model=schemas.ProductResponse)
@@ -30,6 +57,8 @@ def read_product(product_id: int, db: Session = Depends(get_db)):
 # TODO: add password hashing mechanism
 @app.post("/users/", response_model=schemas.UserResponse)
 def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
+    hashed_password = pwd_context.hash(user.password_hash)
+    user.password_hash = hashed_password
     db_user = models.User(**user.model_dump())
     db.add(db_user)
     db.commit()
@@ -45,7 +74,7 @@ def user_info(user_id: int, db: Session = Depends(get_db)):
     return user
 
 # get product via barcode
-@app.get("/products/{barcode}", response_model=schemas.ProductResponse)
+@app.get("/products/barcode/{barcode}", response_model=schemas.ProductResponse)
 async def get_product(barcode: str, db: Session = Depends(get_db)):
     db_product = db.query(models.Product).filter(models.Product.barcode == barcode).first()
 
@@ -65,17 +94,12 @@ async def get_product(barcode: str, db: Session = Depends(get_db)):
 
 # get users records from today
 # TODO: check if it works xd
-@app.get("/records/{user_id}", response_model=schemas.RecordResponse)
-async def get_user_records_from_date(user_id: int, db : Session = Depends(get_db)):
-    db_records = db.query(models.Record).filter(models.Record.created_at == datetime.now())
-
-    products = []
-
-    if db_records:
-        for db_record in db_records:
-            await products.append(get_product(db_record))
-    else:
+@app.get("/records/{user_id}", response_model=List[schemas.ProductResponse])
+def get_user_records_from_date(user_id: int, db: Session = Depends(get_db)):
+    products = get_today_products(user_id, db)
+    if not products:
         raise HTTPException(status_code=404, detail="User does not have any records today")
+    return products
 
 # scan new product
 # 1. check if product is present in our database
@@ -104,3 +128,17 @@ async def scan_product(data: schemas.RecordCreate, db: Session = Depends(get_db)
     db.commit()
 
     return db_product
+
+
+@app.get("/summary/{user_id}", response_model=schemas.SummaryResponse)
+def get_summary(user_id: int, db: Session = Depends(get_db)):
+    products = get_today_products(user_id, db)
+    if not products:
+        raise HTTPException(status_code=404, detail="User does not have any records today")
+
+    return {
+        "total_kcal": sum(p.energy_kcal for p in products),
+        "total_sugars_g": float(sum(p.sugars_g or 0 for p in products)),
+        "total_proteins_g": float(sum(p.proteins_g or 0 for p in products)),
+        "total_fat_g": float(sum(p.fat_g or 0 for p in products))
+    }
