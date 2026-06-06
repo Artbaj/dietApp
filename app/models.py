@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Numeric, ForeignKey, DateTime, FetchedValue
+from sqlalchemy import Column, Integer, String, Numeric, ForeignKey, DateTime,Date,  FetchedValue
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from .database import Base
@@ -11,7 +11,11 @@ class User(Base):
     height_cm = Column(Integer)
     weight_kg = Column(Numeric(5, 2))
     sex = Column(String(10)) # male/female
+    birth_date = Column(Date, nullable=False)
+    activity_level = Column(String(20), nullable=False)  # sedentary/light/moderate/active/very_active
+    goal = Column(String(10), nullable=False)
     bmi = Column(Numeric(4, 2), server_default=FetchedValue())
+
 
     records = relationship("Record", back_populates="user")
 
@@ -36,6 +40,8 @@ class Record(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     product_id = Column(Integer, ForeignKey("products.id"))
     user_id = Column(Integer, ForeignKey("users.id"))
+    portion_g = Column(Numeric(5, 2))
 
     user = relationship("User", back_populates="records")
     product = relationship("Product", back_populates="records")
+

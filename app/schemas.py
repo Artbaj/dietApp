@@ -1,5 +1,5 @@
-from pydantic import BaseModel
-from datetime import datetime
+from pydantic import BaseModel, Field
+from datetime import datetime, date
 from typing import Optional
 from decimal import Decimal
 from enum import Enum
@@ -7,6 +7,18 @@ from enum import Enum
 class SexEnum(str, Enum):
     male = "male"
     female = "female"
+
+class ActivityLevelEnum(str, Enum):
+    sedentary   = "sedentary"
+    light       = "light"
+    moderate    = "moderate"
+    active      = "active"
+    very_active = "very_active"
+
+class GoalEnum(str, Enum):
+    loss     = "loss"
+    maintain = "maintain"
+    gain     = "gain"
 
 
 class ProductBase(BaseModel):
@@ -31,26 +43,54 @@ class UserBase(BaseModel):
     height_cm: int
     weight_kg: Decimal
     sex: SexEnum
+    birth_date: date
+    activity_level: ActivityLevelEnum
+    goal: GoalEnum
 
 class UserCreate(UserBase):
-    password_hash: str
+    password: str
 
 class UserResponse(UserBase):
     id: int
     bmi: float
+    tdee: float
 
     class Config:
         from_attributes = True
 
 class RecordCreate(BaseModel):
     barcode: str
-    user_id: int
+    portion_g: float = Field(gt=0)
 
 class RecordResponse(BaseModel):
     id: int
+    product_name: Optional[str] = None
 
 class SummaryResponse(BaseModel):
-    total_kcal: int
+    total_kcal: float
     total_sugars_g: float
     total_proteins_g: float
     total_fat_g: float
+    tdee: float
+    kcal_left: float
+
+class RecordWithProductResponse(BaseModel):
+    record_id: int
+    product_name: Optional[str] = None
+    barcode: str
+    energy_kcal: int
+    nutrition_score: Optional[str] = None
+    sugars_g: Optional[Decimal] = None
+    proteins_g: Optional[Decimal] = None
+    fat_g: Optional[Decimal] = None
+    portion_g: Optional[float] = None
+
+    class Config:
+        from_attributes = True
+
+class UserUpdate(BaseModel):
+    weight_kg: Optional[Decimal] = None
+    height_cm: Optional[int] = None
+    activity_level: Optional[ActivityLevelEnum] = None
+    goal: Optional[GoalEnum] = None
+

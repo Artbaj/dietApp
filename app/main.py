@@ -3,9 +3,12 @@ from sqlalchemy.orm import Session
 from app import models, schemas
 from app.database import engine, get_db
 from app.gateway import get_product_from_off
-from datetime import datetime, date, timezone
-from typing import List
+from datetime import datetime, date , timezone
+from typing import List, Optional
 from passlib.context import CryptContext
+from zoneinfo import ZoneInfo
+from fastapi.security import OAuth2PasswordRequestForm
+from app.auth import create_access_token, get_current_user
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -13,30 +16,96 @@ models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
+# --------------------------------------------------------------------------- #
+# Mnożniki aktywności (Mifflin-St Jeor TDEE)
+# --------------------------------------------------------------------------- #
+ACTIVITY_MULTIPLIERS = {
+    "sedentary":   1.2,
+    "light":       1.375,
+    "moderate":    1.55,
+    "active":      1.725,
+    "very_active": 1.9,
+}
 
-def get_today_products(user_id: int, db: Session):
-    now_utc = datetime.now(timezone.utc)
-    today_start = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
-    today_end = now_utc.replace(hour=23, minute=59, second=59, microsecond=999999)
+# Cel
+GOAL_ADJUSTMENTS = {
+    "loss":     -300,
+    "maintain": 0,
+    "gain":     +300,
+}
 
-    db_records = db.query(models.Record).filter(
+
+def calculate_tdee(user: models.User) -> float:
+    """
+    Oblicza TDEE metodą Mifflin-St Jeor.
+
+    BMR:
+      mężczyźni: 10*kg + 6.25*cm - 5*wiek + 5
+      kobiety:   10*kg + 6.25*cm - 5*wiek - 161
+
+    TDEE = BMR * mnożnik_aktywności + korekta_celu
+    """
+    age = (date.today() - user.birth_date).days // 365
+    weight = float(user.weight_kg)
+    height = float(user.height_cm)
+
+    if user.sex == "male":
+        bmr = 10 * weight + 6.25 * height - 5 * age + 5
+    else:
+        bmr = 10 * weight + 6.25 * height - 5 * age - 161
+
+    multiplier = ACTIVITY_MULTIPLIERS.get(user.activity_level, 1.2)
+    adjustment = GOAL_ADJUSTMENTS.get(user.goal, 0)
+
+    return round(bmr * multiplier + adjustment, 1)
+
+
+# --------------------------------------------------------------------------- #
+# Helpers
+# --------------------------------------------------------------------------- #
+
+def get_today_products(user_id: int, db: Session, record_date: date = None):
+    tz_poland = ZoneInfo("Europe/Warsaw")
+    now_local = datetime.now(tz_poland)
+
+    target = record_date if record_date else now_local.date()
+
+    local_start = datetime(target.year, target.month, target.day, 0, 0, 0, tzinfo=tz_poland)
+    local_end   = datetime(target.year, target.month, target.day, 23, 59, 59, tzinfo=tz_poland)
+
+    today_start_utc = local_start.astimezone(timezone.utc)
+    today_end_utc   = local_end.astimezone(timezone.utc)
+
+    db_data = db.query(models.Record, models.Product).join(
+        models.Product, models.Record.product_id == models.Product.id
+    ).filter(
         models.Record.user_id == user_id,
-        models.Record.created_at >= today_start,
-        models.Record.created_at <= today_end
+        models.Record.created_at >= today_start_utc,
+        models.Record.created_at <= today_end_utc
     ).all()
 
-    if not db_records:
-        return []
+    result = []
+    for db_record, product in db_data:
+        if not product:
+            continue
+        portion = float(db_record.portion_g) if db_record.portion_g else 0
+        ratio = portion / 100
+        result.append({
+            "record_id":       db_record.id,
+            "product_name":    product.product_name,
+            "barcode":         product.barcode,
+            "nutrition_score": product.nutrition_score,
+            "energy_kcal":     round(product.energy_kcal * ratio),
+            "sugars_g":        round(float(product.sugars_g or 0) * ratio, 2),
+            "proteins_g":      round(float(product.proteins_g or 0) * ratio, 2),
+            "fat_g":           round(float(product.fat_g or 0) * ratio, 2),
+            "portion_g":       portion,
+        })
+    return result
 
-    products = []
-    for db_record in db_records:
-        product = db.query(models.Product).filter(models.Product.id == db_record.product_id).first()
-        if product:
-            products.append(product)
 
-    return products
+#endpointy
 
-# add product info
 @app.post("/products/", response_model=schemas.ProductResponse)
 def create_product(product: schemas.ProductCreate, db: Session = Depends(get_db)):
     db_product = models.Product(**product.model_dump())
@@ -45,7 +114,7 @@ def create_product(product: schemas.ProductCreate, db: Session = Depends(get_db)
     db.refresh(db_product)
     return db_product
 
-# get product info by product id
+
 @app.get("/products/{product_id}", response_model=schemas.ProductResponse)
 def read_product(product_id: int, db: Session = Depends(get_db)):
     product = db.query(models.Product).filter(models.Product.id == product_id).first()
@@ -53,27 +122,7 @@ def read_product(product_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Product not found")
     return product
 
-# add new user
-# TODO: add password hashing mechanism
-@app.post("/users/", response_model=schemas.UserResponse)
-def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
-    hashed_password = pwd_context.hash(user.password_hash)
-    user.password_hash = hashed_password
-    db_user = models.User(**user.model_dump())
-    db.add(db_user)
-    db.commit()
-    db.refresh(db_user)
-    return db_user
 
-# get user via user id
-@app.get("/users/{user_id}", response_model=schemas.UserResponse)
-def user_info(user_id: int, db: Session = Depends(get_db)):
-    user = db.query(models.User).filter(models.User.id == user_id).first()
-    if user is None:
-        raise HTTPException(status_code=404, detail="User not found")
-    return user
-
-# get product via barcode
 @app.get("/products/barcode/{barcode}", response_model=schemas.ProductResponse)
 async def get_product(barcode: str, db: Session = Depends(get_db)):
     db_product = db.query(models.Product).filter(models.Product.barcode == barcode).first()
@@ -82,7 +131,6 @@ async def get_product(barcode: str, db: Session = Depends(get_db)):
         return db_product
 
     off_data = await get_product_from_off(barcode)
-
     if off_data:
         new_product = models.Product(**off_data)
         db.add(new_product)
@@ -92,22 +140,50 @@ async def get_product(barcode: str, db: Session = Depends(get_db)):
 
     raise HTTPException(status_code=404, detail="Product not found locally or in OpenFoodFacts")
 
-# get users records from today
-# TODO: check if it works xd
-@app.get("/records/{user_id}", response_model=List[schemas.ProductResponse])
-def get_user_records_from_date(user_id: int, db: Session = Depends(get_db)):
-    products = get_today_products(user_id, db)
-    if not products:
-        raise HTTPException(status_code=404, detail="User does not have any records today")
-    return products
 
-# scan new product
-# 1. check if product is present in our database
-#   yes - get it from there
-#   no - get it from OpenFoodFacts API
-# 2. add product to records
-@app.post("/scan/", response_model=schemas.ProductResponse)
-async def scan_product(data: schemas.RecordCreate, db: Session = Depends(get_db)):
+
+@app.post("/users/", response_model=schemas.UserResponse)
+def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
+    user_data = user.model_dump(exclude={"password"})
+    db_user = models.User(
+        **user_data,
+        password_hash=pwd_context.hash(user.password)
+    )
+    db.add(db_user)
+    db.commit()
+    db.refresh(db_user)
+    db_user.tdee = calculate_tdee(db_user)
+    return db_user
+
+
+@app.post("/auth/login")
+def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    user = db.query(models.User).filter(models.User.nickname == form_data.username).first()
+    if not user or not pwd_context.verify(form_data.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Zły login lub hasło")
+    return {"access_token": create_access_token(user.id), "token_type": "bearer"}
+
+
+@app.get("/users/me", response_model=schemas.UserResponse)
+def user_info(current_user:models.User = Depends(get_current_user)):
+    current_user.tdee = calculate_tdee(current_user)
+    return current_user
+
+
+@app.get("/records/", response_model=List[schemas.RecordWithProductResponse])
+def get_user_records_from_date(
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    record_date: Optional[date] = None
+):
+    items = get_today_products(current_user.id, db, record_date)
+    if not items:
+        raise HTTPException(status_code=404, detail="No records found for this date")
+    return items
+
+
+@app.post("/scan/", response_model=schemas.RecordResponse)
+async def scan_product(data: schemas.RecordCreate,current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     db_product = db.query(models.Product).filter(models.Product.barcode == data.barcode).first()
 
     if not db_product:
@@ -122,23 +198,55 @@ async def scan_product(data: schemas.RecordCreate, db: Session = Depends(get_db)
 
     new_record = models.Record(
         product_id=db_product.id,
-        user_id=data.user_id
+        user_id=current_user.id,
+        portion_g=data.portion_g,
     )
     db.add(new_record)
     db.commit()
+    db.refresh(new_record)
 
     return db_product
 
 
-@app.get("/summary/{user_id}", response_model=schemas.SummaryResponse)
-def get_summary(user_id: int, db: Session = Depends(get_db)):
-    products = get_today_products(user_id, db)
-    if not products:
+@app.delete("/records/{record_id}")
+def delete_record(record_id: int,current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    record = db.query(models.Record).filter(
+        models.Record.id == record_id,
+        models.Record.user_id == current_user.id
+    ).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Record not found")
+    db.delete(record)
+    db.commit()
+    return {"message": "Record deleted"}
+
+
+
+@app.get("/summary/", response_model=schemas.SummaryResponse)
+def get_summary(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    items = get_today_products(current_user.id, db)
+    if not items:
         raise HTTPException(status_code=404, detail="User does not have any records today")
 
+    total_kcal = sum(i["energy_kcal"] for i in items)
+    tdee = calculate_tdee(current_user)
+
     return {
-        "total_kcal": sum(p.energy_kcal for p in products),
-        "total_sugars_g": float(sum(p.sugars_g or 0 for p in products)),
-        "total_proteins_g": float(sum(p.proteins_g or 0 for p in products)),
-        "total_fat_g": float(sum(p.fat_g or 0 for p in products))
+        "total_kcal":       total_kcal,
+        "total_sugars_g":   sum(i["sugars_g"]   for i in items),
+        "total_proteins_g": sum(i["proteins_g"] for i in items),
+        "total_fat_g":      sum(i["fat_g"]      for i in items),
+        "tdee":             tdee,
+        "kcal_left":        round(tdee - total_kcal, 1),
     }
+
+
+@app.patch("/users/me", response_model=schemas.UserResponse)
+def update_user(data: schemas.UserUpdate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(current_user, field, value)
+
+    db.commit()
+    db.refresh(current_user)
+    current_user.tdee = calculate_tdee(current_user)
+    return current_user
