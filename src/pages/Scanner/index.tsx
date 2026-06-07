@@ -17,6 +17,8 @@ import {
   AlertDialogContent,
   AlertDialogOverlay,
   Button,
+  InputGroup,
+  Input
 } from "@chakra-ui/react";
 import { FaChevronLeft, FaBolt, FaBarcode } from "react-icons/fa";
 import { useRouter } from "next/router";
@@ -32,7 +34,8 @@ const ScannerPage = () => {
   // --- ALERT STATE ---
   const [scannedResult, setScannedResult] = useState<string | null>(null);
   const cancelRef = React.useRef(null);
-
+  const foodAmmount = React.useRef(null)
+  
   useEffect(() => {
     const scanner = new Html5QrcodeScanner(
       "reader",
@@ -67,7 +70,11 @@ const ScannerPage = () => {
     setScannedResult(null);
     // Refresh page or re-render scanner logic could go here if you want to scan again
   };
+  const getAmmount = () =>{
+    console.log(value)
 
+  }
+  const [value, setValue] = useState("");
   // Shared Animated Background
   const animatedBg = {
     background: `
@@ -178,27 +185,19 @@ const ScannerPage = () => {
               textAlign="center"
             >
               <Icon as={FaBarcode} color="#c3e060" mr={2} />
-              Kod Odczytany!
+              Wpisz wielkość piorcji w gramach:
             </AlertDialogHeader>
 
             <AlertDialogBody textAlign="center">
-              <Text fontSize="sm" color="whiteAlpha.600" mb={2}>
-                NUMER KODU:
-              </Text>
-              <Text
-                fontSize="2xl"
-                fontWeight="900"
-                color="#00E5FF"
-                letterSpacing="2px"
-              >
-                {scannedResult}
-              </Text>
+              <Input ref ={foodAmmount} placeholder="100g" variant="outline" 
+              value={value}
+              onChange={(e) => setValue(e.target.value)} />
             </AlertDialogBody>
 
             <AlertDialogFooter justifyContent="center" pb={8}>
               <Button
                 ref={cancelRef}
-                onClick={closeAlert}
+                onClick={getAmmount}
                 bg="#c3e060"
                 color="#0f0c29"
                 rounded="full"
