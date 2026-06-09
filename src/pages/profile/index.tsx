@@ -32,17 +32,40 @@ const MotionBox = motion.create(Box);
 const ProfilePage = () => {
   const router = useRouter();
 
-  // --- LOCAL STORAGE LOGIC ---
-  const [userName, setUserName] = useState("Maciek");
+
+  const [userName, setUserName] = useState("Ładowanie...");
 
   useEffect(() => {
-    const savedData = localStorage.getItem("userProfile");
-    if (savedData) {
-      const parsedData = JSON.parse(savedData);
-      if (parsedData.name) {
-        setUserName(parsedData.name);
+    const fetchUserData = async () => {
+      const token = localStorage.getItem("token");
+
+      if (!token) {
+         router.push("/");
+        return;
       }
-    }
+
+      try {
+        const response = await fetch("http://localhost:8000/users/me", {
+          method: "GET",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json"
+          }
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          setUserName(data.nickname);
+        } else {
+
+          handleLogout();
+        }
+      } catch (error) {
+        console.error("Błąd podczas pobierania danych z API:", error);
+      }
+    };
+
+    fetchUserData();
   }, []);
 
   // Unified Glass Style
@@ -68,7 +91,8 @@ const ProfilePage = () => {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("isLoggedIn");
+    localStorage.removeItem("token"); 
+    localStorage.removeItem("userProfile");
     router.push("/");
   };
 

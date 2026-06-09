@@ -54,6 +54,15 @@ class UserResponse(UserBase):
     id: int
     bmi: float
     tdee: float
+    protein_goal_g: int
+    carb_goal_g: int
+    fat_goal_g: int
+    protein_min_g: int
+    protein_max_g: int
+    fat_min_g: int
+    fat_max_g: int
+    carb_min_g: int
+    carb_max_g: int
 
     class Config:
         from_attributes = True

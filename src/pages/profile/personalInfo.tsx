@@ -15,6 +15,7 @@ import {
   InputGroup,
   InputRightAddon,
   useToast,
+  Select,
 } from "@chakra-ui/react";
 import { FaChevronLeft, FaSave } from "react-icons/fa";
 import { useRouter } from "next/router";
@@ -27,51 +28,83 @@ const EditInfo = () => {
   const toast = useToast();
   const [isSaving, setIsSaving] = useState(false);
 
-  // --- LOGIKA LOCAL STORAGE ---
   const [formData, setFormData] = useState({
-    name: "Maciek",
-    email: "maciek@example.com",
-    weight: "82",
-    height: "185",
-    age: "26",
-    gender: "Male",
+    nickname: "",
+    weight_kg: "",
+    height_cm: "",
+    birth_date: "",
+    activity_level: "",
+    goal: "",
+    sex: "",
+    tdee: 0, // Dodane pole na zapotrzebowanie z backendu
   });
 
-  // Pobieranie danych przy starcie
   useEffect(() => {
-    const savedData = localStorage.getItem("userProfile");
-    if (savedData) {
-      setFormData(JSON.parse(savedData));
-    }
+    const fetchUser = async () => {
+      const token = localStorage.getItem("token");
+      if (!token) return;
+      const res = await fetch("http://localhost:8000/users/me", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setFormData({
+          nickname: data.nickname,
+          weight_kg: String(data.weight_kg),
+          height_cm: String(data.height_cm),
+          birth_date: data.birth_date,
+          activity_level: data.activity_level,
+          goal: data.goal,
+          sex: data.sex,
+          tdee: data.tdee || 0, // Pobieramy zaktualizowane TDEE
+        });
+      }
+    };
+    fetchUser();
   }, []);
 
-  // Obsługa zmiany w polach
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setIsSaving(true);
-
-    // Zapis do localStorage
-    setTimeout(() => {
-      localStorage.setItem("userProfile", JSON.stringify(formData));
-      setIsSaving(false);
-
+    const token = localStorage.getItem("token");
+    try {
+      const res = await fetch("http://localhost:8000/users/me", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          weight_kg: parseFloat(formData.weight_kg),
+          height_cm: parseFloat(formData.height_cm),
+          activity_level: formData.activity_level,
+          goal: formData.goal,
+        }),
+      });
+      if (!res.ok) throw new Error();
       toast({
         title: "Profil zaktualizowany",
-        description: "Twoje dane zostały zapisane w pamięci przeglądarki.",
         status: "success",
         duration: 2000,
-        isClosable: true,
         position: "top",
       });
       router.back();
-    }, 1000);
+    } catch {
+      toast({ title: "Błąd zapisu", status: "error", duration: 3000, position: "top" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  // --- STYLE (bez zmian) ---
+  // Wyliczanie BMI w locie na podstawie wpisanych danych
+  const weightNum = parseFloat(formData.weight_kg);
+  const heightM = parseFloat(formData.height_cm) / 100;
+  const bmi = weightNum > 0 && heightM > 0 ? (weightNum / (heightM * heightM)).toFixed(1) : "--";
+
   const animatedBg = {
     background: `
       radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 100%), 
@@ -104,6 +137,17 @@ const EditInfo = () => {
     borderRadius: "24px",
   };
 
+  const readOnlyStyle = {
+    color: "white",
+    fontWeight: "700",
+    fontSize: "sm",
+    px: 4,
+    py: 3,
+    bg: "rgba(255,255,255,0.03)",
+    border: "1px solid rgba(255,255,255,0.05)",
+    borderRadius: "xl",
+  };
+
   return (
     <Box minH="100vh" position="relative" overflow="hidden" bg="#0f0c29">
       <MotionBox
@@ -117,13 +161,7 @@ const EditInfo = () => {
         transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
       />
 
-      <Container
-        maxW="container.md"
-        pt={6}
-        pb={10}
-        position="relative"
-        zIndex={1}
-      >
+      <Container maxW="container.md" pt={6} pb={10} position="relative" zIndex={1}>
         <HStack mb={8} spacing={4}>
           <IconButton
             icon={<FaChevronLeft />}
@@ -139,133 +177,132 @@ const EditInfo = () => {
         </HStack>
 
         <VStack spacing={8} align="stretch">
-          <Box {...glassVariant} p={6}>
-            <VStack spacing={6}>
-              <FormControl>
-                <FormLabel
-                  fontWeight="900"
-                  fontSize="10px"
-                  color="#00E5FF"
-                  letterSpacing="2px"
-                >
-                  IMIĘ I NAZWISKO
-                </FormLabel>
-                <Input
-                  name="name"
-                  value={formData.name}
-                  onChange={handleChange}
-                  {...glassInputStyle}
-                  h="50px"
-                />
-              </FormControl>
-              <FormControl>
-                <FormLabel
-                  fontWeight="900"
-                  fontSize="10px"
-                  color="#00E5FF"
-                  letterSpacing="2px"
-                >
-                  E-MAIL
-                </FormLabel>
-                <Input
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  {...glassInputStyle}
-                  h="50px"
-                />
-              </FormControl>
-            </VStack>
-          </Box>
-
+          {/* Sekcja — WYNIKI (BMI & Zapotrzebowanie) */}
           <Box>
-            <Text
-              fontWeight="900"
-              fontSize="10px"
-              color="#FF9100"
-              ml={4}
-              mb={3}
-              letterSpacing="3px"
-            >
-              STATYSTYKI FIZYCZNE
+            <Text fontWeight="900" fontSize="10px" color="#c3e060" ml={4} mb={3} letterSpacing="3px">
+              TWOJE WYNIKI
             </Text>
             <Box {...glassVariant} p={6}>
               <SimpleGrid columns={2} spacing={6}>
                 <FormControl>
-                  <FormLabel
-                    fontWeight="900"
-                    fontSize="10px"
-                    color="whiteAlpha.500"
-                  >
+                  <FormLabel fontWeight="900" fontSize="10px" color="#00E5FF" letterSpacing="2px">
+                    BMI
+                  </FormLabel>
+                  <Text {...readOnlyStyle}>{bmi}</Text>
+                </FormControl>
+                <FormControl>
+                  <FormLabel fontWeight="900" fontSize="10px" color="#00E5FF" letterSpacing="2px">
+                    ZAPOTRZEBOWANIE
+                  </FormLabel>
+                  <Text {...readOnlyStyle}>{Math.round(formData.tdee)} kcal</Text>
+                </FormControl>
+              </SimpleGrid>
+            </Box>
+          </Box>
+
+          {/* Sekcja — dane tylko do odczytu */}
+          <Box>
+            <Text fontWeight="900" fontSize="10px" color="whiteAlpha.500" ml={4} mb={3} letterSpacing="3px">
+              INFORMACJE PODSTAWOWE
+            </Text>
+            <Box {...glassVariant} p={6}>
+              <VStack spacing={6}>
+                <FormControl>
+                  <FormLabel fontWeight="900" fontSize="10px" color="whiteAlpha.500" letterSpacing="2px">
+                    NICKNAME
+                  </FormLabel>
+                  <Text {...readOnlyStyle}>{formData.nickname}</Text>
+                </FormControl>
+                <FormControl>
+                  <FormLabel fontWeight="900" fontSize="10px" color="whiteAlpha.500" letterSpacing="2px">
+                    PŁEĆ
+                  </FormLabel>
+                  <Text {...readOnlyStyle}>
+                    {formData.sex === "male" ? "Mężczyzna" : "Kobieta"}
+                  </Text>
+                </FormControl>
+                <FormControl>
+                  <FormLabel fontWeight="900" fontSize="10px" color="whiteAlpha.500" letterSpacing="2px">
+                    DATA URODZENIA
+                  </FormLabel>
+                  <Text {...readOnlyStyle}>{formData.birth_date}</Text>
+                </FormControl>
+              </VStack>
+            </Box>
+          </Box>
+
+          {/* Sekcja — dane edytowalne */}
+          <Box>
+            <Text fontWeight="900" fontSize="10px" color="#FF9100" ml={4} mb={3} letterSpacing="3px">
+              STATYSTYKI FIZYCZNE I CEL
+            </Text>
+            <Box {...glassVariant} p={6}>
+              <SimpleGrid columns={2} spacing={6}>
+                <FormControl>
+                  <FormLabel fontWeight="900" fontSize="10px" color="whiteAlpha.500">
                     WAGA
                   </FormLabel>
                   <InputGroup>
                     <Input
-                      name="weight"
-                      value={formData.weight}
+                      name="weight_kg"
+                      value={formData.weight_kg}
                       onChange={handleChange}
                       {...glassInputStyle}
                     />
-                    <InputRightAddon
-                      children="kg"
-                      bg="whiteAlpha.100"
-                      color="whiteAlpha.600"
-                      border="none"
-                    />
+                    <InputRightAddon bg="whiteAlpha.100" color="whiteAlpha.600" border="none">
+                      kg
+                    </InputRightAddon>
                   </InputGroup>
                 </FormControl>
                 <FormControl>
-                  <FormLabel
-                    fontWeight="900"
-                    fontSize="10px"
-                    color="whiteAlpha.500"
-                  >
+                  <FormLabel fontWeight="900" fontSize="10px" color="whiteAlpha.500">
                     WZROST
                   </FormLabel>
                   <InputGroup>
                     <Input
-                      name="height"
-                      value={formData.height}
+                      name="height_cm"
+                      value={formData.height_cm}
                       onChange={handleChange}
                       {...glassInputStyle}
                     />
-                    <InputRightAddon
-                      children="cm"
-                      bg="whiteAlpha.100"
-                      color="whiteAlpha.600"
-                      border="none"
-                    />
+                    <InputRightAddon bg="whiteAlpha.100" color="whiteAlpha.600" border="none">
+                      cm
+                    </InputRightAddon>
                   </InputGroup>
                 </FormControl>
                 <FormControl>
-                  <FormLabel
-                    fontWeight="900"
-                    fontSize="10px"
-                    color="whiteAlpha.500"
-                  >
-                    WIEK
+                  <FormLabel fontWeight="900" fontSize="10px" color="whiteAlpha.500">
+                    AKTYWNOŚĆ
                   </FormLabel>
-                  <Input
-                    name="age"
-                    value={formData.age}
-                    onChange={handleChange}
+                  <Select
+                    name="activity_level"
+                    value={formData.activity_level}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, activity_level: e.target.value }))}
                     {...glassInputStyle}
-                  />
+                    sx={{ "> option": { bg: "gray.800" } }}
+                  >
+                    <option value="sedentary">Brak</option>
+                    <option value="light">Lekka</option>
+                    <option value="moderate">Umiarkowana</option>
+                    <option value="active">Wysoka</option>
+                    <option value="very_active">Bardzo wysoka</option>
+                  </Select>
                 </FormControl>
                 <FormControl>
-                  <FormLabel
-                    fontWeight="900"
-                    fontSize="10px"
-                    color="whiteAlpha.500"
-                  >
-                    PŁEĆ
+                  <FormLabel fontWeight="900" fontSize="10px" color="whiteAlpha.500">
+                    CEL
                   </FormLabel>
-                  <Input
-                    name="gender"
-                    value={formData.gender}
-                    onChange={handleChange}
+                  <Select
+                    name="goal"
+                    value={formData.goal}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, goal: e.target.value }))}
                     {...glassInputStyle}
-                  />
+                    sx={{ "> option": { bg: "gray.800" } }}
+                  >
+                    <option value="loss">Redukcja</option>
+                    <option value="maintain">Utrzymanie</option>
+                    <option value="gain">Masa</option>
+                  </Select>
                 </FormControl>
               </SimpleGrid>
             </Box>

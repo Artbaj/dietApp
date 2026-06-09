@@ -16,6 +16,15 @@ models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 # --------------------------------------------------------------------------- #
 # Mnożniki aktywności (Mifflin-St Jeor TDEE)
 # --------------------------------------------------------------------------- #
@@ -104,6 +113,36 @@ def get_today_products(user_id: int, db: Session, record_date: date = None):
     return result
 
 
+def attach_nutrition_targets(user: models.User):
+
+    tdee = calculate_tdee(user)
+
+    protein_kcal = 20/100 * tdee
+    fat_kcal = 30/100 * tdee
+    carbs_kcal= 50/100 * tdee
+
+    protein_g = protein_kcal / 4.0
+    fat_g = fat_kcal / 9.0
+    carbs_g = carbs_kcal / 4.0
+
+    user.tdee = tdee
+    user.protein_goal_g = round(protein_g)
+    user.carb_goal_g = round(carbs_g)
+    user.fat_goal_g = round(fat_g)
+
+    tolerance = 0.10
+
+    # DOCZEPIASZ WIDEŁKI DYNAMICZNIE
+    user.protein_min_g = max(0, round(protein_g * (1 - tolerance)))
+    user.protein_max_g = round(protein_g * (1 + tolerance))
+
+    user.fat_min_g = max(0, round(fat_g * (1 - tolerance)))
+    user.fat_max_g = round(fat_g * (1 + tolerance))
+
+    user.carb_min_g = max(0, round(carbs_g * (1 - tolerance)))
+    user.carb_max_g = round(carbs_g * (1 + tolerance))
+
+
 #endpointy
 
 @app.post("/products/", response_model=schemas.ProductResponse)
@@ -152,7 +191,7 @@ def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
     db.add(db_user)
     db.commit()
     db.refresh(db_user)
-    db_user.tdee = calculate_tdee(db_user)
+    attach_nutrition_targets(db_user)
     return db_user
 
 
@@ -166,7 +205,7 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
 
 @app.get("/users/me", response_model=schemas.UserResponse)
 def user_info(current_user:models.User = Depends(get_current_user)):
-    current_user.tdee = calculate_tdee(current_user)
+    attach_nutrition_targets(current_user)
     return current_user
 
 
@@ -248,5 +287,5 @@ def update_user(data: schemas.UserUpdate, current_user: models.User = Depends(ge
 
     db.commit()
     db.refresh(current_user)
-    current_user.tdee = calculate_tdee(current_user)
+    attach_nutrition_targets(current_user)
     return current_user

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   Box,
-  VStack,
   HStack,
   Text,
   Icon,
@@ -15,41 +14,41 @@ import { FaFire, FaBolt, FaTint, FaAppleAlt } from "react-icons/fa";
 import NutritionCircle from "@/components/NutritionCircle";
 import { MobileMenu } from "@/components/common/Navigation/MobileMenu";
 import { motion } from "framer-motion";
-import { parse } from "path";
 
 const MotionBox = motion(Box);
 
-// 1. This is your local "Variant"
 const glassVariant = {
   bg: "rgba(255, 255, 255, 0.08)",
   backdropFilter: "blur(16px) saturate(180%)",
-  WebkitBackdropFilter: "blur(16px) saturate(180%)", // Safari Support
+  WebkitBackdropFilter: "blur(16px) saturate(180%)",
   border: "1px solid rgba(255, 255, 255, 0.15)",
   borderRadius: "24px",
   boxShadow: "0 8px 32px 0 rgba(0, 0, 0, 0.3)",
 };
 
 const Main = () => {
-  const today = new Date();
-  const displayDate = new Intl.DateTimeFormat("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  }).format(today);
+  // 1. Rozszerzony stan dla celów uwzględniający widełki
   const [person, setPerson] = useState({
-    name: "Franek",
-    bmi: 22.5,
-    calorieGoal: 2200,
+    name: "Ładowanie...",
+    calorieGoal: 2000,
     proteinGoal: 150,
+    proteinMin: 135,
+    proteinMax: 165,
     carbGoal: 250,
+    carbMin: 225,
+    carbMax: 275,
     fatGoal: 70,
+    fatMin: 63,
+    fatMax: 77,
   });
-  const todaysStats = {
-    calories: 1450,
-    protein: 110,
-    carbs: 180,
-    fat: 45,
-  };
+
+  // 2. Stan dla dzisiejszych statystyk
+  const [todaysStats, setTodaysStats] = useState({
+    calories: 0,
+    protein: 0,
+    carbs: 0,
+    fat: 0,
+  });
 
   const animatedBg = {
     background: `
@@ -62,31 +61,65 @@ const Main = () => {
     `,
     backgroundBlendMode: "lighten,saturation,screen,color,color-dodge,multiply",
   };
-  useEffect(() => {
-    const savedProfile = localStorage.getItem("userProfile");
 
-    if (savedProfile) {
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      const token = localStorage.getItem("token");
+      if (!token) return;
+
       try {
-        const parsedData = JSON.parse(savedProfile);
-        console.log(parsedData);
-        // Update state with parsed data
-        // We use Number() to ensure math works in the NutritionCircle
-        setPerson({
-          name: parsedData.name || "Franek",
-          bmi: 22.5, // You could calculate this from height/weight if stored
-          calorieGoal: Number(parsedData.calorieGoal),
-          proteinGoal: Number(parsedData.proteinGoal),
-          carbGoal: Number(parsedData.carbGoal),
-          fatGoal: Number(parsedData.fatGoal),
+        // POBIERAMY CELE Z BACKENDU
+        const userRes = await fetch("http://localhost:8000/users/me", {
+          headers: { Authorization: `Bearer ${token}` },
         });
+
+        if (userRes.ok) {
+          const userData = await userRes.json();
+          setPerson({
+            name: userData.nickname || "User",
+            calorieGoal: userData.tdee || 2000,
+
+            // Pojedyncze cele (wciąż przydatne np. do wykresu kołowego)
+            proteinGoal: userData.protein_goal_g || 150,
+            carbGoal: userData.carb_goal_g || 250,
+            fatGoal: userData.fat_goal_g || 70,
+
+            // Zapisujemy nowe widełki
+            proteinMin: userData.protein_min_g || 135,
+            proteinMax: userData.protein_max_g || 165,
+            carbMin: userData.carb_min_g || 225,
+            carbMax: userData.carb_max_g || 275,
+            fatMin: userData.fat_min_g || 63,
+            fatMax: userData.fat_max_g || 77,
+          });
+        }
+
+        // POBIERAMY DZISIEJSZE ZJEDZONE POSIŁKI
+        const summaryRes = await fetch("http://localhost:8000/summary/", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (summaryRes.ok) {
+          const summaryData = await summaryRes.json();
+          setTodaysStats({
+            calories: summaryData.total_kcal,
+            protein: summaryData.total_proteins_g,
+            carbs: summaryData.total_sugars_g, // Zmień na 'total_carbs_g', jeśli tak masz na backendzie!
+            fat: summaryData.total_fat_g,
+          });
+        } else if (summaryRes.status === 404) {
+          setTodaysStats({ calories: 0, protein: 0, carbs: 0, fat: 0 });
+        }
       } catch (error) {
-        console.error("Error parsing profile data:", error);
+        console.error("Błąd podczas ładowania danych:", error);
       }
-    }
+    };
+
+    void fetchDashboardData();
   }, []);
+
   return (
     <Box minH="100vh" position="relative" overflow="hidden" bg="#0f0c29">
-      {/* Background Orbs */}
       <MotionBox
         position="fixed"
         top="-10%"
@@ -97,27 +130,13 @@ const Main = () => {
         filter="blur(60px)"
         opacity={0.6}
         {...animatedBg}
-        animate={{
-          x: [-20, 20, -20],
-          y: [-20, 30, -20],
-          rotate: [0, 5, 0],
-        }}
-        transition={{
-          duration: 15,
-          repeat: Infinity,
-          ease: "linear",
-        }}
+        animate={{ x: [-20, 20, -20], y: [-20, 30, -20], rotate: [0, 5, 0] }}
+        transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
       />
 
-      <Container
-        maxW="container.md"
-        pt={12}
-        pb="120px"
-        position="relative"
-        zIndex={1}
-      >
+      <Container maxW="container.md" pt={12} pb="120px" position="relative" zIndex={1}>
         <MotionBox
-          {...glassVariant} // SPREAD THE STYLE OBJECT
+          {...glassVariant}
           p={3}
           mb={8}
           textAlign="center"
@@ -136,6 +155,7 @@ const Main = () => {
             DAILY CALORIE PROGRESS
           </Text>
           <Box py={4}>
+            {/* Wykres kołowy zostawiamy na bazowych (środkowych) celach */}
             <NutritionCircle
               stats={todaysStats}
               goals={{
@@ -150,28 +170,28 @@ const Main = () => {
 
         <SimpleGrid columns={2} spacing={4}>
           <MacroCard
-            label="Protein"
-            value={`${todaysStats.protein}g`}
+            label="Białko"
+            value={`${Math.round(todaysStats.protein)} / ${person.proteinMin}-${person.proteinMax}g`}
             icon={FaBolt}
-            color="#00E5FF" // Matches Protein Ring (Starting Cyan)
+            color="#00E5FF"
           />
           <MacroCard
-            label="Carbs"
-            value={`${todaysStats.carbs}g`}
+            label="Węgle"
+            value={`${Math.round(todaysStats.carbs)} / ${person.carbMin}-${person.carbMax}g`}
             icon={FaAppleAlt}
-            color="#FF9100" // Matches Carbs Ring (Starting Orange)
+            color="#FF9100"
           />
           <MacroCard
-            label="Fat"
-            value={`${todaysStats.fat}g`}
+            label="Tłuszcz"
+            value={`${Math.round(todaysStats.fat)} / ${person.fatMin}-${person.fatMax}g`}
             icon={FaFire}
-            color="#F50057" // Matches Fat Ring (Starting Pink)
+            color="#F50057"
           />
           <MacroCard
-            label="Water"
-            value="1.8L"
+            label="Woda"
+            value="0.0 / 2.0L"
             icon={FaTint}
-            color="#c3e060" // Matches the signature Lime Green of your background
+            color="#c3e060"
           />
         </SimpleGrid>
       </Container>
@@ -182,7 +202,7 @@ const Main = () => {
 
 const MacroCard = ({ label, value, icon, color }: any) => (
   <MotionBox
-    {...glassVariant} // SPREAD THE STYLE OBJECT HERE TOO
+    {...glassVariant}
     p={5}
     display="flex"
     alignItems="center"
@@ -207,7 +227,7 @@ const MacroCard = ({ label, value, icon, color }: any) => (
         >
           {label}
         </StatLabel>
-        <StatNumber fontSize="md" color="white" fontWeight="700">
+        <StatNumber fontSize="sm" color="white" fontWeight="700">
           {value}
         </StatNumber>
       </Stat>
