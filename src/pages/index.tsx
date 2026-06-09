@@ -13,18 +13,19 @@ import {
   InputRightElement,
   IconButton,
   Link,
-  Circle,
 } from "@chakra-ui/react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { motion } from "framer-motion";
 import { useRouter } from "next/router";
 
 const MotionBox = motion(Box);
-const MotionCircle = motion(Circle);
+
 
 const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const router = useRouter();
 
   useEffect(() => {
@@ -72,6 +73,29 @@ const LoginPage = () => {
     borderRadius: "14px",
     transition: "all 0.3s ease",
   };
+
+  const handleLogin = async () => {
+  setIsLoading(true);
+  const formData = new URLSearchParams();
+  formData.append("username", username);
+  formData.append("password", password);
+
+  try {
+    const res = await fetch("http://localhost:8000/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: formData,
+    });
+    if (!res.ok) throw new Error("Zły login lub hasło");
+    const data = await res.json();
+    localStorage.setItem("token", data.access_token);
+    router.push("/Home");
+  } catch (e) {
+    alert("Zły login lub hasło");
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   return (
     <Center
@@ -127,12 +151,15 @@ const LoginPage = () => {
                   letterSpacing="1px"
                   ml={1}
                 >
-                  ACCOUNT ID
+                  NICKNAME
                 </FormLabel>
                 <Input
                   type="email"
-                  placeholder="jane@doe.com"
+                  placeholder="nick"
                   {...GlassInputStyle}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+
                 />
               </FormControl>
 
@@ -144,13 +171,15 @@ const LoginPage = () => {
                   letterSpacing="1px"
                   ml={1}
                 >
-                  SECRET KEY
+                  PASSWORD
                 </FormLabel>
                 <InputGroup>
                   <Input
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
                     {...GlassInputStyle}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
                   />
                   <InputRightElement h="52px">
                     <IconButton
@@ -167,8 +196,7 @@ const LoginPage = () => {
               </FormControl>
               <VStack width="100%">
                 <Button
-                  as={Link}
-                  href="/Home"
+                  onClick={handleLogin}
                   type="submit"
                   bg="white"
                   color="gray.900"

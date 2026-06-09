@@ -8,7 +8,6 @@ import {
   Icon,
   IconButton,
   Container,
-  Center,
   useToast,
   AlertDialog,
   AlertDialogBody,
@@ -17,7 +16,6 @@ import {
   AlertDialogContent,
   AlertDialogOverlay,
   Button,
-  InputGroup,
   Input
 } from "@chakra-ui/react";
 import { FaChevronLeft, FaBolt, FaBarcode } from "react-icons/fa";
@@ -70,10 +68,84 @@ const ScannerPage = () => {
     setScannedResult(null);
     // Refresh page or re-render scanner logic could go here if you want to scan again
   };
-  const getAmmount = () =>{
-    console.log(value)
+  const getAmmount = async () => {
+    // 1. Sprawdzamy, czy użytkownik wpisał poprawną liczbę
+    const portion = Number(value);
+    if (isNaN(portion) || portion <= 0) {
+      toast({
+        title: "Błąd",
+        description: "Podaj prawidłową wagę w gramach (np. 100).",
+        status: "error",
+        duration: 3000,
+        isClosable: true,
+        position: "top",
+      });
+      return;
+    }
 
-  }
+    // 2. Upewniamy się, że mamy zeskanowany kod kreskowy
+    if (!scannedResult) return;
+
+    // 3. Pobieramy token, tak jak ustaliliśmy wcześniej
+    const token = localStorage.getItem("token");
+
+    try {
+      // 4. Wysyłamy dane na Twój backend
+      const response = await fetch("http://localhost:8000/scan/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          barcode: scannedResult,
+          portion_g: portion
+        })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+
+        // 5. Powiadomienie o sukcesie (wykorzysta nazwę z bazy OFF/Twojej bazy)
+        toast({
+          title: "Dodano produkt!",
+          description: `Zapisano: ${data.product_name || "Nieznany produkt"} (${portion}g)`,
+          status: "success",
+          duration: 3000,
+          isClosable: true,
+          position: "top",
+        });
+
+        // 6. Sprzątanie po sukcesie
+        closeAlert();   // Zamykamy okienko
+        setValue("");   // Czyścimy input
+
+        // Opcjonalnie: odkomentuj poniższą linijkę, żeby po udanym skanie wracać od razu na stronę główną
+        // void router.push("/Home");
+
+      } else {
+        const errorData = await response.json();
+        toast({
+          title: "Błąd zapisu",
+          description: errorData.detail || "Nie udało się dodać produktu.",
+          status: "error",
+          duration: 3000,
+          isClosable: true,
+          position: "top",
+        });
+      }
+    } catch (error) {
+      console.error("Błąd połączenia z backendem:", error);
+      toast({
+        title: "Błąd",
+        description: "Problem z połączeniem z serwerem.",
+        status: "error",
+        duration: 3000,
+        isClosable: true,
+        position: "top",
+      });
+    }
+  };
   const [value, setValue] = useState("");
   // Shared Animated Background
   const animatedBg = {

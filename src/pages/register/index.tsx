@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import {
   Box,
   VStack,
-  HStack,
   Text,
   Heading,
   Input,
@@ -20,13 +19,20 @@ const MotionBox = motion(Box);
 
 const RegisterForm = () => {
   const toast = useToast();
+
+  // Stan formularza
   const [formData, setFormData] = useState({
-    name: "",
-    calorieGoal: "2000",
-    proteinGoal: "150",
-    carbGoal: "450",
-    fatGoal: "69",
+    nickname: "",
+    password: "",
+    weight_kg: "",
+    height_cm: "",
+    sex: "male",
+    birth_date: "",
+    activity_level: "sedentary",
+    goal: "maintain",
   });
+
+  // 1. UNIWERSALNA FUNKCJA OBSŁUGI ZMIAN
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => {
@@ -34,22 +40,39 @@ const RegisterForm = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  // 3. THE SAVE FUNCTION
-  const handleSave = () => {
-    localStorage.setItem("userProfile", JSON.stringify(formData));
+  // 2. FUNKCJA ZAPISU (ZAPYTANIE DO API)
+  const handleSave = async () => {
+    try {
+      const res = await fetch("http://localhost:8000/users/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...formData,
+          weight_kg: parseFloat(formData.weight_kg),
+          height_cm: parseFloat(formData.height_cm),
+        }),
+      });
 
-    toast({
-      title: "Profile Saved!",
-      description: "Redirecting to your dashboard...",
-      status: "success",
-      duration: 2000,
-      isClosable: true,
-      position: "top",
-    });
+      if (!res.ok) throw new Error("Błąd rejestracji");
 
-    window.location.href = "/Home";
+      toast({
+        title: "Konto utworzone!",
+        status: "success",
+        duration: 2000,
+        position: "top",
+      });
+      window.location.href = "/";
+    } catch (e) {
+      toast({
+        title: "Błąd rejestracji",
+        status: "error",
+        duration: 3000,
+        position: "top",
+      });
+    }
   };
 
+  // Style tła i glassmorphismu (zostają bez zmian)
   const fullscreenBg = {
     background: `
       radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 100%), 
@@ -63,7 +86,7 @@ const RegisterForm = () => {
   };
 
   const glassVariant = {
-    bg: "rgba(0, 0, 0, 0.25)", // Darkened slightly for better contrast on the colorful bg
+    bg: "rgba(0, 0, 0, 0.25)",
     backdropFilter: "blur(20px) saturate(160%)",
     border: "1px solid rgba(255, 255, 255, 0.1)",
     borderRadius: "32px",
@@ -77,7 +100,6 @@ const RegisterForm = () => {
   };
 
   return (
-    // This Box ensures the background covers 100% of the viewport height and width
     <Box
       minH="100vh"
       w="100%"
@@ -85,7 +107,7 @@ const RegisterForm = () => {
       bg="#0f0c292a"
       overflowX="hidden"
     >
-      {/* 2. THE BACKGROUND LAYER (Fixed & Fullscreen) */}
+      {/* TŁO ANIMOWANE */}
       <MotionBox
         position="fixed"
         top="0"
@@ -105,7 +127,7 @@ const RegisterForm = () => {
         }}
       />
 
-      {/* 3. THE FORM CONTENT */}
+      {/* ZAWARTOŚĆ FORMULARZA */}
       <Container maxW="container.sm" py={20} position="relative" zIndex={1}>
         <MotionBox
           {...glassVariant}
@@ -128,66 +150,73 @@ const RegisterForm = () => {
               </Heading>
             </Box>
 
-            <form>
+            <form onSubmit={(e) => e.preventDefault()}>
               <VStack spacing={5}>
+
                 <FormControl isRequired>
-                  <FormLabel
-                    fontSize="xs"
-                    fontWeight="900"
-                    color="whiteAlpha.700"
-                  >
-                    NAME
+                  <FormLabel fontSize="xs" fontWeight="900" color="whiteAlpha.700">
+                    NICKNAME
                   </FormLabel>
-                  <Input placeholder="Franek" {...inputStyle} />
+                  <Input
+                    name="nickname"
+                    placeholder="franek123"
+                    {...inputStyle}
+                    value={formData.nickname}
+                    onChange={handleChange}
+                  />
                 </FormControl>
 
                 <FormControl isRequired>
-                  <FormLabel
-                    fontSize="xs"
-                    fontWeight="900"
-                    color="whiteAlpha.700"
-                  >
-                    EMAIL
+                  <FormLabel fontSize="xs" fontWeight="900" color="whiteAlpha.700">
+                    PASSWORD
                   </FormLabel>
                   <Input
-                    type="email"
-                    placeholder="franek@gmail.com"
+                    name="password"
+                    type="password"
+                    placeholder="••••••••"
                     {...inputStyle}
+                    value={formData.password}
+                    onChange={handleChange}
                   />
                 </FormControl>
 
                 <SimpleGrid columns={3} spacing={4} w="full">
                   <FormControl>
-                    <FormLabel
-                      fontSize="xs"
-                      fontWeight="900"
-                      color="whiteAlpha.700"
-                    >
+                    <FormLabel fontSize="xs" fontWeight="900" color="whiteAlpha.700">
                       HEIGHT
                     </FormLabel>
-                    <Input placeholder="180" {...inputStyle} />
+                    <Input
+                      name="height_cm"
+                      placeholder="180"
+                      {...inputStyle}
+                      value={formData.height_cm}
+                      onChange={handleChange}
+                    />
                   </FormControl>
+
                   <FormControl>
-                    <FormLabel
-                      fontSize="xs"
-                      fontWeight="900"
-                      color="whiteAlpha.700"
-                    >
+                    <FormLabel fontSize="xs" fontWeight="900" color="whiteAlpha.700">
                       WEIGHT
                     </FormLabel>
-                    <Input placeholder="75" {...inputStyle} />
+                    <Input
+                      name="weight_kg"
+                      placeholder="75"
+                      {...inputStyle}
+                      value={formData.weight_kg}
+                      onChange={handleChange}
+                    />
                   </FormControl>
+
                   <FormControl>
-                    <FormLabel
-                      fontSize="xs"
-                      fontWeight="900"
-                      color="whiteAlpha.700"
-                    >
+                    <FormLabel fontSize="xs" fontWeight="900" color="whiteAlpha.700">
                       GENDER
                     </FormLabel>
                     <Select
+                      name="sex"
                       {...inputStyle}
                       sx={{ "> option": { bg: "gray.800" } }}
+                      value={formData.sex}
+                      onChange={handleChange}
                     >
                       <option value="male">Male</option>
                       <option value="female">Female</option>
@@ -196,52 +225,54 @@ const RegisterForm = () => {
                 </SimpleGrid>
 
                 <Box w="full" pt={4}>
-                  <Text
-                    fontSize="10px"
-                    fontWeight="900"
-                    color="whiteAlpha.500"
-                    mb={4}
-                    textAlign="center"
-                    letterSpacing="2px"
-                  >
-                    DAILY TARGETS
-                  </Text>
                   <FormControl isRequired mb={4}>
-                    <FormLabel
-                      fontSize="xs"
-                      fontWeight="900"
-                      color="whiteAlpha.700"
-                    >
-                      CALORIE GOAL
+                    <FormLabel fontSize="xs" fontWeight="900" color="whiteAlpha.700">
+                      BIRTH DATE
                     </FormLabel>
                     <Input
-                      placeholder="2200"
-                      fontSize="lg"
-                      fontWeight="900"
+                      name="birth_date"
+                      type="date"
                       {...inputStyle}
+                      value={formData.birth_date}
+                      onChange={handleChange}
                     />
                   </FormControl>
 
-                  <SimpleGrid columns={3} spacing={3}>
-                    <VStack align="start" spacing={1}>
-                      <Text color="#00E5FF" fontSize="10px" fontWeight="900">
-                        PROTEIN
-                      </Text>
-                      <Input placeholder="150" {...inputStyle} />
-                    </VStack>
-                    <VStack align="start" spacing={1}>
-                      <Text color="#FF9100" fontSize="10px" fontWeight="900">
-                        CARBS
-                      </Text>
-                      <Input placeholder="250" {...inputStyle} />
-                    </VStack>
-                    <VStack align="start" spacing={1}>
-                      <Text color="#F50057" fontSize="10px" fontWeight="900">
-                        FAT
-                      </Text>
-                      <Input placeholder="70" {...inputStyle} />
-                    </VStack>
-                  </SimpleGrid>
+                  <FormControl isRequired mb={4}>
+                    <FormLabel fontSize="xs" fontWeight="900" color="whiteAlpha.700">
+                      ACTIVITY LEVEL
+                    </FormLabel>
+                    <Select
+                      name="activity_level"
+                      {...inputStyle}
+                      sx={{ "> option": { bg: "gray.800" } }}
+                      value={formData.activity_level}
+                      onChange={handleChange}
+                    >
+                      <option value="sedentary">Sedentary</option>
+                      <option value="light">Light</option>
+                      <option value="moderate">Moderate</option>
+                      <option value="active">Active</option>
+                      <option value="very_active">Very Active</option>
+                    </Select>
+                  </FormControl>
+
+                  <FormControl isRequired>
+                    <FormLabel fontSize="xs" fontWeight="900" color="whiteAlpha.700">
+                      GOAL
+                    </FormLabel>
+                    <Select
+                      name="goal"
+                      {...inputStyle}
+                      sx={{ "> option": { bg: "gray.800" } }}
+                      value={formData.goal}
+                      onChange={handleChange}
+                    >
+                      <option value="loss">Weight Loss</option>
+                      <option value="maintain">Maintain</option>
+                      <option value="gain">Weight Gain</option>
+                    </Select>
+                  </FormControl>
                 </Box>
 
                 <Button
